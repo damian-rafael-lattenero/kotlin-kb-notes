@@ -1,4 +1,4 @@
-# Kotlin releases and features — the 2.2 → 2.5-EAP timeline (verified 2026-11-09)
+# Kotlin releases and features — the 2.2 → 2.5-EAP timeline (verified 2026-11-09, 2.4.20/21 swept 17/11)
 
 Sources: kotlinlang.org/docs/whatsnew22.html, whatsnew23.html, whatsnew24.html,
 whatsnew-eap.html (2.5.0-Beta2, Oct 2026). kotlinlang.org also ships
@@ -37,6 +37,48 @@ re-read a page without scraping HTML.
    dogmatically in libraries that must stay 2.1-compatible.
 4. Explicit backing fields for the immutable-surface/mutable-core pattern.
 5. The unused-return-value checker as a WARNING first, gate later.
+
+## 2.4.20 + 2.4.21 additions (swept 17/11 — repos are on `kotlin = "2.4.21"`)
+
+Details the table above does not carry; all four repos can use these TODAY
+(2.4.0 Jul 14 2026, 2.4.20 Sep 7 2026, 2.4.21 patch). Sources: whatsnew24.html,
+whatsnew2420.html.
+
+- **Map fallbacks** (`ExperimentalStdlibApi`, 2.4.0): for `Map<K, V?>`,
+  `getOrElseIfNull/getOrPutIfNull` (stored null behaves like a missing key) vs
+  `getOrElseIfMissing/getOrPutIfMissing` (stored null is a value). The `Missing`
+  variants make negative caching correct: a stored null short-circuits the
+  default (the semantics the brain's breaker/replay cache wants).
+- **`allDistinct()` / `allDistinctBy()` / `allEqual()` / `allEqualBy()`**
+  (`ExperimentalStdlibApi`, 2.4.20) on collections/sequences/arrays — replaces
+  the `set.size == list.size` uniqueness idiom with named intent.
+- **Lazy assertion messages** (`ExperimentalKotlinTestApi`, 2.4.20):
+  `assertEquals(expected, actual) { "…$items" }` — the message lambda runs only
+  on failure; aligns with JUnit 5 and feeds power-assert. Prefer in new tests.
+- **`StackTraceRecoverable`** (`ExperimentalStdlibCoroutineSupportApi`, 2.4.20):
+  domain exceptions with non-standard constructors override
+  `copyForStackTraceRecovery()` so kotlinx.coroutines recovery keeps error
+  codes/partition/offsets instead of falling back to a bare re-wrapped copy.
+- **`@IntroducedAt("1.2")`** (experimental, 2.4.0) on newly added optional
+  parameters generates the hidden version-based overloads — the binary-compat
+  tool for kap's published API; do NOT combine with `@JvmOverloads`.
+- **Collection literals** (`-Xcollection-literals`, experimental): `val xs:
+  List<String> = ["a", "b"]`; custom containers join via `operator fun of(...)`
+  (nested literals resolve recursively against expected types).
+- **Const evaluation** (`-Xintrinsic-const-evaluation`, experimental):
+  `.lowercase()/.trim()` etc. on const strings, unsigned ops, `enum.name`,
+  annotated `IntrinsicConstEvaluation`.
+- Stable stdlib: **`kotlin.uuid.Uuid`** cross-platform (parse null on invalid,
+  comparable; V4/V7 generation still experimental); **`isSorted()` family**
+  (short-circuiting, no sort); **`UInt/ULong.toBigInteger()`** (JVM).
+- JVM/runtime: Java 26 bytecode supported; `when` over JVM 21 compiles to
+  `invokedynamic` — stable and ON by default since 2.4.20; annotations written
+  into Kotlin metadata by default. Gradle: 7.6.3–9.5.0 (2.4.0), 9.7.0 (2.4.20).
+- FP tie-in: context parameters are the capability-injection seam — the
+  effectful capability (Meter/Clock/Random) travels in the context while the
+  function's shape stays pure (fp-kb pure-core-effects-edges.md); explicit
+  context arguments at call sites remain experimental
+  (`-Xexplicit-context-arguments`).
 
 ## 2.5.0-EAP watchlist (beta2, Oct 2026)
 
