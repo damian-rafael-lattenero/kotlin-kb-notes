@@ -36,3 +36,11 @@ almost always means a `data class` with two named lists, or a `List<Row>` where
 where `y` is a currency's minor unit is a bug waiting for a caller; name it
 `fun rate(currency: CurrencyCode, amount: Cents)`. Keep generics for genuine
 infrastructure (traverse, zip, RRF legs) where the element type IS the design.
+
+**Where to declare the alias (Kotlin 2.2+):** nested type aliases are official
+— declare the alias INSIDE the class/object when only that declaration uses it
+(closer to the code, less package clutter); keep it top-level when several
+files in the package share it. And the readability law that travels with it:
+**never write a fully-qualified name inline** (`dev.x.channel.QuestionAnswers(...)`
+is unreadable) — `import` the type and use the bare name, unless a genuine
+name clash leaves no alternative.
