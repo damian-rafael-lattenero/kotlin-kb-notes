@@ -7,7 +7,7 @@ ones that repeat.
 ## Nullability — the compiler is the type system's mouth
 
 ```kotlin
-val archivo = fila.archivo ?: return emptyList()   // early return, no !!, no let-chains
+val file = row.file ?: return emptyList()   // early return, no !!, no let-chains
 val f = info?.let { File(it.path) }?.takeIf { it.exists() }   // measured shape (AdjuntoLegajo)
 ```
 

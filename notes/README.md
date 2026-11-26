@@ -14,7 +14,7 @@ brain indexes so every agent session consults it BEFORE writing Kotlin
 
 Maintenance law (mirrors nushell-kb's): a NEW boundary case gets verified
 against the real compiler/API before it lands here, tagged
-`[verificado <version>]` when executed live; commit+push after each note;
+`[verified <version>]` when executed live; commit+push after each note;
 reindex the brain afterwards.
 
 ## Notes
