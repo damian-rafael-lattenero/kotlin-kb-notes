@@ -101,4 +101,46 @@ Unit tail); `kotlin-kb/notes/idioms-and-pitfalls.md` (the early-return shapes,
 `!!` as the audited code smell); JUnit 5 void-method semantics (JUnitAppender
 skip behavior, measured 26/11 in the U8 fix).
 
-## (next rungs land here, in the measured order: var-in-main, sentinel absence, runCatching-in-suspend)
+## `immutable-data` — B02 (U13, the measured #3 violation: var in main sources)
+
+**Equivalent.** Kotlin bindings are `val` (a reference that never rebinds) or
+`var` (a rebindable slot). The law: main sources bind `val` only — a new value
+replaces the old one, it is never mutated in place. `var` survives in test
+sources (fixtures and `lateinit` live there) and nowhere else.
+
+```kotlin
+// The accumulator WITHOUT a slot: the fold produces each intermediate value,
+// and only the final one survives (the fleet's totals, the parser's sums).
+fun totalize(rows: List<Row>): Int =
+    rows.fold(0) { acc, row -> acc + row.n }
+
+// The update WITHOUT a slot: a persistent copy — the old value stays valid.
+data class State(val ids: List<String>, val open: Boolean)
+fun reopen(s: State): State = s.copy(open = true)
+```
+
+**Difference.** Haskell has no rebinding at all — a let shadow is a new
+binding, and every update returns a new value (the Okasaki result: immutability's
+cost is a myth for everyday shapes; updates share structure instead of
+copying). Kotlin's `var` rebinds silently, so the language cannot tell you a
+slot was written twice from three call sites — only the gate and review can.
+
+**Trap.** The rebind trap: a `var` mutated inside a suspend block or a lambda
+is a hidden channel between code that never mentions each other — the failure
+mode the U8 corrections loop was built to catch. The accumulation trap:
+`var n = 0; list.forEach { n += it }` is the shape the fold replaces, and it
+is the ONLY legitimate shape the denial's fix message names (a fold), not a
+worse version of itself.
+
+**Gap.** Kotlin collections declared `val` still mutate from inside
+(`mutableListOf` behind a `val`): the binding is immutable, the value is not.
+The law covers the binding; the deep-immutability layer (truly persistent
+collections) is a library question (kap's records, kotlinx.immutable
+collections) — out of this rung's scope.
+
+Sources: `fp-kb/notes/okasaki-persistence-in-one-paragraph.md` (the cost
+result, distilled 14/11); the fleet's compiled state-record snapshots
+(zcode-bot-kotlin channel state); the U10 measured debt line: 217 var sites in
+main sources fleet-wide.
+
+## (next rungs land here, in the measured order: sentinel absence, runCatching-in-suspend)
