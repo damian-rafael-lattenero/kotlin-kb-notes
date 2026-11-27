@@ -190,4 +190,51 @@ Sources: the measured offenders (`BusProducer.kt:156/176`, `BotCommands.kt:2903`
 (`CorrectionStatus.parse(wire): CorrectionStatus?` — null IS the unknown, no
 sentinel); the census of 27/11 in `agent-brain/evals/canon-adherence.tsv`.
 
-## (next rungs land here, in the measured order: runCatching-in-suspend)
+## `io-effects-edge` — B20 (U15, the measured #5 violation: CE laundering) — errors as values in coroutines
+
+**Equivalent.** Over suspend code there are FOUR channels, never one: the
+typed value (`Either<E, A>` / a small sealed error, the caller MUST handle),
+`throw` (bugs and invariants only — `requireNotNull`, honest crashes),
+CANCELLATION (cooperative only — never caught, converted, wrapped or logged;
+rethrown always), and Border Convert (a throwing library converted ONCE at
+the edge — convert the KNOWN case, rethrow the unknown). The full taxonomy:
+`fp-kb/notes/kotlin-error-taxonomy.md`.
+
+```kotlin
+// The laundering (the measured audit shape — now fixed fleet-wide):
+val answer = runCatching { client.query(q) }.getOrNull()
+// CancellationException IS a Throwable: the rescue leg runs after the
+// caller cancelled, and structured scopes hang or lose work.
+
+// The ladder (the fleet's law, measured 17/11 and holding):
+try {
+    client.query(q)
+} catch (ce: CancellationException) {
+    throw ce                 // the cancellation arm FIRST — always rethrow
+} catch (e:KnownError) {
+    Either.Left(map(e))      // the narrow arm
+}
+// or kap catching/settled at the edge — the operators already do the dance.
+```
+
+**Difference.** Haskell has no cancellation channel — `IO` failures are
+values (`try`/`Either`) or async exceptions handled in dedicated spots; the
+Kotlin/coroutines subtlety is that cancellation LOOKS like an exception, so a
+wide arm swallows a control-flow signal. The four channels exist to keep
+those apart.
+
+**Trap.** `runCatching` and stdlib `Result` catch `Throwable` — over suspend
+code they ARE the laundering. But the census (27/11) found ZERO
+suspend-wrapping sites left (the audit's fixes held) and 23 grandfathered
+wide arms — pure parse conversions (`runCatching { json.parse... }`) are the
+honest total-parse shape and stay legal. The gate denies new laundering only.
+
+**Gap.** Kotlin 2.5's rich errors (KT-68296) change the SYNTAX of the typed
+channel, not the taxonomy — the four channels and the CE law survive it.
+
+Sources: `fp-kb/notes/kotlin-error-taxonomy.md` (the four channels, the 17/11
+audit of 7 sites); kap's `catching`/`settled` operators (the CE-arm-first
+dance, LAWS.md); the census of 27/11: 0 laundering sites, 23 grandfathered
+wide arms.
+
+## (next rungs land here, in the measured order)
