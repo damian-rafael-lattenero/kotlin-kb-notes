@@ -56,4 +56,49 @@ Sources: kotlinlang.org docs (sealed classes, enum classes) — source-checked
 shapes; compiled and in production as `dev.lattenero.brain.bus.CorrectionKind`
 (agent-brain, U8) and `dev.lattenero.brain.memory.CorrectionStatus`.
 
-## (next rungs land here, in the measured order: non-total tests, var-in-main, sentinel absence, runCatching-in-suspend)
+## `total-functions` — B21 (U12, the measured #2 violation: non-total tests)
+
+**Equivalent.** Kotlin has no totality checker — the totality law here is
+discipline with three named shapes: no `!!` (a bare NPE that names nothing:
+`?: return` at the edge, `requireNotNull(x) { "context: $x" }` when the
+invariant is real, `assertNotNull(x)` before the use in a test), no unsafe
+`as` on data you did not just construct (`as?` + `?:` instead), and no
+expression-bodied `@Test` without an explicit `: Unit` — a nullable tail makes
+the method not-void and JUnit silently SKIPS it (measured in U8: a guard law
+that never ran).
+
+```kotlin
+// The totality table in a test: every input lands somewhere, and a failure
+// names its row (the fleet's fixed shape from the U8 measured bug).
+@Test
+fun `the guard runs`(): Unit = runBlocking {
+    producer.correction("t9", "steer", "still fine")
+    assertEquals(1, events(file).size) // Unit is the last statement, declared
+}
+
+// The boundary read: total, degraded, no exception channel.
+fun parseCount(wire: String?): Int =
+    wire?.trim()?.toIntOrNull() ?: 0
+```
+
+**Difference.** GHC flags incomplete patterns (`-Wall`) and a partial function
+crashes with a pattern-match failure; Kotlin's type checker proves only
+sealed-`when` coverage — `!!`, `as`, `first()` and the Unit?-skip all compile
+clean. Totality in Kotlin is convention plus gates, not a checker.
+
+**Trap.** The test trap: `assertEquals(x, y.field!!)` in a fixture answers a
+bare NPE with no message — `assertNotNull(y.field)` names the row that was
+null. The interface trap: `: Unit =` looks like noise, and one dropped `Unit`
+silently removes a test from the suite while the suite still reports green.
+
+**Gap.** None for the discipline; the checker-level gap is Kotlin's: partiality
+never appears in the type (`!!` is typed `T`, not `T!`), so only gates and
+review see it.
+
+Sources: the fleet's compiled U8 fix (`aWriteFailureNeverPropagatesIntoTheTurn`
+in zcode-bot-kotlin BusProducerTest, `: Unit = runBlocking` with the explicit
+Unit tail); `kotlin-kb/notes/idioms-and-pitfalls.md` (the early-return shapes,
+`!!` as the audited code smell); JUnit 5 void-method semantics (JUnitAppender
+skip behavior, measured 26/11 in the U8 fix).
+
+## (next rungs land here, in the measured order: var-in-main, sentinel absence, runCatching-in-suspend)
