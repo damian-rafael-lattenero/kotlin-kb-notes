@@ -143,7 +143,7 @@ result, distilled 14/11); the fleet's compiled state-record snapshots
 (zcode-bot-kotlin channel state); the U10 measured debt line: 217 var sites in
 main sources fleet-wide.
 
-## `maybe-either` — B07 (U14, the measured #4 violation: sentinel absence)
+## `maybe-either` — B07 (U14): the empty string versus the typed nothing — sentinel absence, the stand-in for a missing id
 
 **Equivalent.** Kotlin's `T?` IS `Maybe` at the type level: `null` is
 `Nothing`, the elvis and `?.let` are the binds. The violation is the SENTINEL:
