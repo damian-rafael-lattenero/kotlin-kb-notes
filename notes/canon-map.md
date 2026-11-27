@@ -361,4 +361,131 @@ Sources: the fleet's compiled examples throughout (CorrectionKind's
 exhaustive dispatch, the state-record pipelines); kotlinlang.org (functions,
 when) source-checked in the earlier rows' era.
 
-## (next rungs land here, in the Canon's learning order)
+## `recursion-folds` — B09 (U17, rung 11)
+
+**Equivalent.** The loop replacement with an order: `fold` is the left fold
+(accumulates from the start — the everyday one), `foldRight` the right fold
+(ends first — the one that can stop early on lazy structures). Recursion
+survives only where the shape is the algorithm (trees); lists fold.
+
+```kotlin
+fun total(rows: List<Row>): Int = rows.fold(0) { acc, r -> acc + r.n }
+fun best(rows: List<Row>): Row? = rows.foldRight(null) { r, acc -> if (acc == null || r.n > acc.n) r else acc }
+```
+
+**Difference.** Haskell's `foldr` can terminate early on INFINITE lists
+(laziness feeds it one constructor at a time); Kotlin's `foldRight` materializes
+the whole list first — the laziness gap, deferred to B16's row.
+
+**Trap.** The wrong fold: an accumulator whose combining step is not
+order-symmetric silently differs between `fold` and `foldRight` (string
+building!) — the test that pins the order is the fix.
+
+**Gap.** None for lists; the guard-shape (early exit) is `asSequence()`'s
+job, a different rung's concern.
+
+## `type-classes` — B10 (U17, rung 12)
+
+**Equivalent.** The typeclass is an interface carrying LAWS (not just
+methods), with instances written OUTSIDE the types they serve. Kotlin's
+nearest shape: an interface + extension-or-object instances + a generic
+function constrained by it.
+
+```kotlin
+interface Codec<T> { fun encode(t: T): String; fun decode(s: String): T? }
+object RowCodec : Codec<Row> { /* ... */ }
+fun <T> roundTrip(t: T, codec: Codec<T>): T? = codec.decode(codec.encode(t))
+```
+
+**Difference.** Haskell instances are checked globally and coherent (one per
+type); Kotlin instances are values you pass — coherence is a convention, so
+two Codec objects for one type can disagree. The law lives in review and
+tests.
+
+**Trap.** The fake instance: an object implementing the interface but breaking
+its law (a codec whose decode(encode(x)) != x) — the type checks, the law
+doesn't. Every instance carries a law test.
+
+**Gap.** No implicit resolution (no `given`/contextual dispatch in this
+codebase); explicit passing is the fleet's shape.
+
+## `functor` — B11 (U17, rung 13)
+
+**Equivalent.** The structure-preserving map: `fa.map(f)` answers the same
+shape with every element transformed. kap carries the laws EXECUTABLE
+(`~/Projects/kap/LAWS.md`): Functor Identity `fa.map { it } == fa`, Functor
+Composition `fa.map(f).map(g) == fa.map { g(f(it)) }`.
+
+```kotlin
+// The hand-rolled functor, laws test-pinned (the drill's exercise):
+sealed interface Box<out T> { data class Full<T>(val t: T): Box<T>; data object Empty: Box<Nothing> }
+fun <T, R> Box<T>.map(f: (T) -> R): Box<R> = when (this) {
+    is Box.Full -> Box.Full(f(t)); is Box.Empty -> Box.Empty
+}
+```
+
+**Difference.** Haskell's `fmap` is checked by the compiler against the
+Functor class; Kotlin's `map` per type is by hand — the laws are tests, not
+instances (kap's law tests are the executable reference for exactly this).
+
+**Trap.** The shape-changing map: `map` that filters or drops inside is not a
+functor — the two laws catch it (identity fails on dropping).
+
+**Gap.** No unified `Functor<T>` interface across collections/Option/Either —
+each type maps by its own signature.
+
+## `applicative` — B12 (U17, rung 14)
+
+**Equivalent.** Independent computations combined — ALL the errors kept, not
+just the first: kap's `with`/`zipV`/`traverseV` (LAWS.md: Applicative Identity
+`Kap.of(id) with fa == fa`, homomorphism, interchange).
+
+```kotlin
+// Two independent validations, both errors accumulated (kap's zipV shape):
+fun validate(name: String?, age: Int?): Either<List<String>, Pair<String, Int>> {
+    val nameE = name?.let { Right(it) } ?: Left(listOf("name missing"))
+    val ageE = if (age != null && age >= 0) Right(age) else Left(listOf("age invalid"))
+    return nameE.zipV(ageE) { n, a -> n to a }   // the applicative combine
+}
+```
+
+**Difference.** Haskell's applicative is a class between functor and monad,
+and VALIDATED is applicative-ONLY by design (error accumulation is not a
+monad); kap mirrors that ruling — the accumulator keeps every error.
+
+**Trap.** Reaching for `andThen` (the monad) when the validations are
+INDEPENDENT: the monad short-circuits on the first error and hides the rest —
+the applicative is the tool when neither depends on the other.
+
+**Gap.** No syntactic applicative style; the operators carry it.
+
+## `monad` — B13 (U17, rung 15)
+
+**Equivalent.** The dependent chain: `m.andThen { next }` — each step's shape
+decided by the previous step's value. kap's LAWS.md pins the three:
+Left Identity `Kap.of(a).andThen { f } == f(a)`, Right Identity
+`m.andThen { Kap.of(it) } == m`, Associativity — the executable reference.
+
+```kotlin
+val answer = loadUser(id).andThen { user ->
+    loadProfile(user).andThen { profile ->
+        render(user, profile).map { Either.Right(it) }
+    }
+}
+```
+
+**Difference.** Haskell's do-notation is sugar over `>>=`; Kotlin's chain is
+the same graph with `.andThen` — and when the chain reads like ceremony
+(forwarding steps that just propagate), extract named functions returning
+Either (the taxonomy's direct-style law).
+
+**Trap.** The monad-for-everything habit: andThen chains where the steps are
+INDEPENDENT are applicative work in monad clothing (B12's trap again, from
+the other side).
+
+**Gap.** No do-notation; deep chains flatten by naming steps.
+
+Sources: kap's `~/Projects/kap/LAWS.md` (the executable laws: Functor,
+Applicative, Monad — pinned by tests), `nushell-fp/mods/types.nu` (the
+twin implementations in nushell), `fp-kb/notes/kap-abstractions.md` (the
+mapping table).
