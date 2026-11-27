@@ -143,4 +143,50 @@ result, distilled 14/11); the fleet's compiled state-record snapshots
 (zcode-bot-kotlin channel state); the U10 measured debt line: 217 var sites in
 main sources fleet-wide.
 
-## (next rungs land here, in the measured order: sentinel absence, runCatching-in-suspend)
+## `maybe-either` — B07 (U14, the measured #4 violation: sentinel absence)
+
+**Equivalent.** Kotlin's `T?` IS `Maybe` at the type level: `null` is
+`Nothing`, the elvis and `?.let` are the binds. The violation is the SENTINEL:
+`""` (or `-1`, or a null-with-message pair) standing where a typed nothing
+belongs — one type then carries two meanings, and every consumer must remember
+the convention by heart.
+
+```kotlin
+// The sentinel (the measured offender, BusProducer's turn attribution):
+val turnId = mutex.withLock { turns[sid]?.turnId ?: lastSeal[sid]?.turnId } ?: ""
+// "" flows into the bus payload as if it were a real id — the consumer
+// cannot tell "no turn" from a turn whose id is empty.
+
+// The law: keep the typed nothing, translate ONCE at the wire edge.
+val turnId: String? = mutex.withLock { turns[sid]?.turnId ?: lastSeal[sid]?.turnId }
+put("turn", turnId ?: "")   // "" exists only IN the wire, never in the value
+```
+
+The two-shape answer (`FilePlan(null, msg)`) becomes a sum type: `sealed
+interface Plan { data class Ready(val path: Path): Plan; data class Refused(val
+why: String): Plan }` — the compiler forces every consumer to ask which shape
+it holds. Value classes make ids lie-proof: `@JvmInline value class TurnId(val
+v: String)` — a `TurnId?` cannot be silently built from `""`.
+
+**Difference.** Haskell makes the two meanings two CONSTRUCTORS (`Maybe`,
+`Either e a`) — the shape check is exhaustive; Kotlin's `T?` carries absence
+but nothing forces a consumer to ask, so the sentinel sneaks back as a
+"default that looks harmless".
+
+**Trap.** The display-default trap: `?: ""` is CORRECT for prose ("resets in
+5m" ?: "") and WRONG for identity (a turn, an sid, a key) — same syntax, two
+morals. The census (27/11) found 7 id-anchored sites: 3 true offenders, 4
+honest display defaults. That is why this concept has NO mechanical gate: the
+law needs the tree, and it is enforced by the weekly adherence sample and the
+corrections loop instead (the plan's own rule: only unambiguous patterns get
+a deny).
+
+**Gap.** Kotlin 2.5's rich errors (KT-68296) will give `Either` a native
+syntax; until then Arrow's `Either` or a sealed pair carries the failure side.
+
+Sources: the measured offenders (`BusProducer.kt:156/176`, `BotCommands.kt:2903`
+— `hub.peek()?.taskId ?: ""` used as a lookup key); the honest contrast
+(`CorrectionStatus.parse(wire): CorrectionStatus?` — null IS the unknown, no
+sentinel); the census of 27/11 in `agent-brain/evals/canon-adherence.tsv`.
+
+## (next rungs land here, in the measured order: runCatching-in-suspend)
