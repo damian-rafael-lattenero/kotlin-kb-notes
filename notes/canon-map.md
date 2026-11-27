@@ -147,9 +147,10 @@ main sources fleet-wide.
 
 **Equivalent.** Kotlin's `T?` IS `Maybe` at the type level: `null` is
 `Nothing`, the elvis and `?.let` are the binds. The violation is the SENTINEL:
-`""` (or `-1`, or a null-with-message pair) standing where a typed nothing
-belongs — one type then carries two meanings, and every consumer must remember
-the convention by heart.
+`""` (or `-1`, or a null-with-message pair) as a stand-in for a missing id —
+an empty string standing where a typed nothing belongs — one type then
+carries two meanings, and every consumer must remember the convention by
+heart.
 
 ```kotlin
 // The sentinel (the measured offender, BusProducer's turn attribution):
