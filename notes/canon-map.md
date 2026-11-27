@@ -434,7 +434,7 @@ functor — the two laws catch it (identity fails on dropping).
 **Gap.** No unified `Functor<T>` interface across collections/Option/Either —
 each type maps by its own signature.
 
-## `applicative` — B12 (U17, rung 14)
+## `applicative` — B12 (U17, rung 14): independent validations that accumulate every error, never the short-circuit
 
 **Equivalent.** Independent computations combined — ALL the errors kept, not
 just the first: kap's `with`/`zipV`/`traverseV` (LAWS.md: Applicative Identity
@@ -489,3 +489,136 @@ Sources: kap's `~/Projects/kap/LAWS.md` (the executable laws: Functor,
 Applicative, Monad — pinned by tests), `nushell-fp/mods/types.nu` (the
 twin implementations in nushell), `fp-kb/notes/kap-abstractions.md` (the
 mapping table).
+
+## `foldable-traversable` — B15 (U18, rung 16)
+
+**Equivalent.** The traversal is the fold's sibling with a TWIST: it walks
+the shape running a fallible step, and answers the shape INSIDE the result —
+`List<A>.traverse(f: (A) -> Either<E,B>): Either<E, List<B>>`. kap carries
+it: `traverseV` (accumulating), `traverseSettled` (isolation law — siblings
+run even when one fails).
+
+```kotlin
+// All-or-nothing: one bad row poisons the whole answer (B12's combine in a loop).
+fun parseAll(wires: List<String>): Either<String, List<Kind>> =
+    wires.fold(Right(emptyList())) { acc, wire ->
+        acc.zipV(parse(wire)) { kinds, k -> kinds + k }
+    }
+```
+
+**Difference.** Haskell separates Foldable (collapse: `length`, `sum`) from
+Traversable (walk-with-effect); Kotlin's collections overload both roles on
+one type — `fold` collapses, `map`+sequence traverses.
+
+**Trap.** The fold-with-a-side-effect: a fold whose step writes is traversal
+pretending to be collapse — the effect belongs at the edge, the fold stays
+pure.
+
+**Gap.** No Traverse class; every type traverses by its own signature.
+
+## `laziness` — B16 (U18, rung 17)
+
+**Equivalent.** Kotlin is strict EVERYWHERE except three islands: `lazy {}`
+(a deferred value, computed on first touch), `sequence {}`/`asSequence()`
+(generators that produce on demand), and `by lazy` properties. Everything
+else evaluates now.
+
+```kotlin
+// The island: the expensive value is a promise until first read.
+val verdict by lazy { judge.evaluate(sample) }   // never built if never read
+
+// The generator: an unbounded sequence consumed with take — it terminates.
+val naturals = generateSequence(0) { it + 1 }.take(3).toList()
+```
+
+**Difference.** Haskell is lazy BY DEFAULT — every binding is a promise, and
+`foldr` can end early on an infinite list; Kotlin is strict by default and
+the islands must be built ON PURPOSE. The B09 gap (no early exit on lists)
+is exactly this difference.
+
+**Trap.** The accidental island: `lazy { sideEffect() }` DEFERS the effect
+until first touch — a read that never happens is a guard that never runs
+(the U8 silent-skip bug's cousin, in the value dimension).
+
+**Gap.** No pervasive laziness; the islands are explicit and rare by design.
+
+## `newtype` — B17 (U18, rung 18)
+
+**Equivalent.** The zero-cost distinct type: `@JvmInline value class TurnId(val
+v: String)` — a NEW type to the checker (two ids cannot swap), erased at the
+JVM boundary (no allocation). The alias (`typealias`) is NOT this: an alias is
+the SAME type wearing a nickname.
+
+```kotlin
+@JvmInline value class TurnId(val v: String)
+@JvmInline value class ChatId(val v: String)
+fun attach(chat: ChatId, turn: TurnId?)   // the checker refuses a swap
+```
+
+**Difference.** Haskell's `newtype` is a distinct type with zero runtime cost
+and a different INSTANCE space; Kotlin's value class matches both promises —
+with the caveats: ONE field, watch reflection/serialization erasure.
+
+**Trap.** The typealias temptation: `typealias TurnId = String` documents
+without protecting — the swap compiles. The protection starts at value class.
+
+**Gap.** Value classes cannot stack (`TurnId` wrapping `ChatId`) — one layer,
+by the erasure.
+
+## `higher-kinded-types` — B18 (U18, rung 19)
+
+**Equivalent.** Kotlin has NO higher-kinded types — you cannot abstract over
+`Box<T>` the way Haskell abstracts over `f` in `Functor f`. The workaround is
+the INSTANCE-PASSING pattern: the "class" is an object whose functions work
+on the concrete shape, passed explicitly (B10's typeclass pattern operating on
+constructors).
+
+```kotlin
+// The "Functor for Box", as an instance object (no F abstraction possible):
+object BoxFunctor {
+    fun <T, R> map(box: Box<T>, f: (T) -> R): Box<R> = /* ... */
+}
+```
+
+**Difference.** Haskell writes `fmap :: Functor f => (a -> b) -> f a -> f b`
+ONCE; Kotlin writes the abstraction as a family of instance objects, and the
+generality costs an explicit parameter everywhere.
+
+**Trap.** Simulating HKT with reflection or raw types (`Class<T>`-based
+mappers) — the erasure eats you; the instance object is the honest shape.
+
+**Gap.** REAL: the abstraction ceiling is the JVM's; the fleet's answer is
+kap's concrete operators (map/with/andThen per shape) instead of a generic
+framework.
+
+## `parametricity` — B19 (U18, rung 20)
+
+**Equivalent.** "Theorems for free" (Wadler): a signature's type parameters
+LIMIT what the body can do — `fun <T> choose(flag: Boolean, a: T, b: T): T`
+can only return `a` or `b` (T has no operations); the type IS a partial
+proof. Kotlin's generics carry the same argument for the shapes that never
+inspect `T`.
+
+```kotlin
+fun <T> pick(flag: Boolean, a: T, b: T): T = if (flag) a else b   // the ONLY honest body
+// The moment the body needs `t.something()`, T is no longer parametric —
+// it is constrained, and the constraint belongs in the signature.
+```
+
+**Difference.** Haskell's parametricity is a COMPILER guarantee (no `seq`, no
+reflection in pure code); Kotlin's generics erase — `T` can be inspected via
+`is`/reflection at runtime, so parametricity here is a DISCIPLINE the tests
+and review keep, not a theorem the machine proves.
+
+**Trap.** The leaking generic: a `fun <T> f(x: T)` whose body casts or
+reflects — the signature promised blindness the body betrayed. The fix is
+honesty: constrain `T` in the signature (`T : HasName`) or drop the
+generality.
+
+**Gap.** No parametricity checker; the fleet keeps it by signature review and
+the laws.
+
+Sources: kap's `traverseV`/`traverseSettled` (LAWS.md and the worker shapes),
+`fp-kb/notes/defer-law-nu.md` (the laziness-islands law, nushell side),
+Wadler's *Theorems for free!* (parametricity's source), kotlinlang.org
+(value classes, sequences).
