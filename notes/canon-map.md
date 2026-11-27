@@ -237,4 +237,128 @@ audit of 7 sites); kap's `catching`/`settled` operators (the CE-arm-first
 dance, LAWS.md); the census of 27/11: 0 laundering sites, 23 grandfathered
 wide arms.
 
-## (next rungs land here, in the measured order)
+## `pure-function` — B01 (U16, rung 6)
+
+**Equivalent.** Kotlin has no effect system — the law is positional: a pure
+function touches nothing but its parameters and returns everything it made.
+`fun totalize(rows: List<Row>): Int` is pure by inspection; a function that
+also logs, reads a clock, or mutates a field is not, and the name or the
+package says so. The fleet's shape: `computation` functions stay pure, the
+suspend/IO ones live at the edges.
+
+```kotlin
+// Pure: the answer is fully determined by the arguments.
+fun render(v: Verdict): String = when (v) { /* ... */ }
+
+// NOT pure (the edge's job): it touches the world.
+suspend fun publish(v: Verdict)   // effects live here, at the edge
+```
+
+**Difference.** Haskell ENFORCES it — `IO a` in the signature is the world's
+marker, and a pure function cannot lie. Kotlin's signature cannot promise
+purity, so the gate, the var-in-main law, and review carry it.
+
+**Trap.** The hidden read: a pure-looking function reading a global or a
+companion-object field is two functions in one — its answer depends on state
+the signature never mentions.
+
+**Gap.** No `IO` marker, no purity checker; the `@Pure` proposal stays parked
+(the owner's U10 decision).
+
+## `first-class-functions` — B03 (U16, rung 7)
+
+**Equivalent.** Functions ARE values: stored, passed, returned. Kotlin's
+function types (`(A) -> B`), method references (`::render`), and lambdas are
+the whole story; the suspend variant (`suspend (A) -> B`) is a DIFFERENT type
+— the one trap.
+
+```kotlin
+val steps: List<(String) -> String> = listOf(::trim, ::lowercase, ::escape)
+val clean = steps.fold("  Hi ") { acc, step -> step(acc) }
+```
+
+**Difference.** Haskell's functions are curried by default — every function
+takes one argument; Kotlin's take tuples (parameter lists), so partial
+application needs explict lambdas (`{ y -> f(x, y) }`), not `f x`.
+
+**Trap.** The suspend mismatch: passing a `suspend` lambda where a plain one
+is expected is a compile error, and wrapping one to fit is the smell — the
+shape of the value says whether it may wait.
+
+**Gap.** None: function types, references and lambdas cover it.
+
+## `currying` — B04 (U16, rung 8)
+
+**Equivalent.** No auto-currying: a multi-parameter function is one function
+of a parameter list. The Kotlin form of currying is the chained single-
+parameter function, used where partial application earns its keep
+(`validate(scope)(doc)`), and `curried {}` builders where it does not.
+
+```kotlin
+fun rate(currency: String): (Int) -> String = { cents -> "$cents minor of $currency" }
+val rateEur = rate("EUR")     // partially applied, reused
+rateEur(100)                  // the rest applied later
+```
+
+**Difference.** Haskell: `f :: a -> b -> c` IS `a -> (b -> c)` — partial
+application is the default and free. Kotlin pays for it deliberately: a
+two-parameter function does not partially apply, ever.
+
+**Trap.** Currying everything: `f(a)(b)(c)` chains read worse than one named
+function with three parameters — the anti-dogma law applies (adopt where
+partial reuse exists, not for the fashion).
+
+**Gap.** No syntax sugar for it; the `curried` pattern is a library shape.
+
+## `composition` — B05 (U16, rung 9)
+
+**Equivalent.** The pipeline replaces the dot: `f(g(x))` reads backwards, so
+Kotlin composes forward with extensions and `let` — `x.let(::g).let(::f)` —
+or function-valued chains (`steps.fold`, U16's rung 7 drill). Composition is
+the fleet's default shape: parse → map → fold.
+
+```kotlin
+val names = rows.map(::name).filter(::recent).take(3)
+```
+
+**Difference.** Haskell has the operator: `f . g`, and point-free style is
+idiomatic. Kotlin composes with `.` and `let` in sequence — the same graph,
+stated left-to-right.
+
+**Trap.** The over-chain: a `let`-chain five deep is an imperative program in
+a costume — extract the named steps (each pure, each testable) and compose
+THEM.
+
+**Gap.** No composition operator; extension chains are the idiom.
+
+## `pattern-matching` — B08 (U16, rung 10)
+
+**Equivalent.** The `when` over a sealed tree, expression-position, NO `else`
+— Kotlin's match is exhaustive exactly when the subject is sealed/enum and
+the `when` returns a value (B06's law, deepened here).
+
+```kotlin
+fun face(c: CorrectionKind): String = when (c) {
+    CorrectionKind.STEER -> "steer"
+    CorrectionKind.STOP -> "stop"
+    CorrectionKind.CANCEL -> "cancel"
+    CorrectionKind.EXPLICIT -> "explicit"
+}   // the type checker proves coverage; an `else` would end the proof
+```
+
+**Difference.** Haskell's `case` matches STRUCTURE (patterns bind parts:
+`Just (x:xs)`), Kotlin's `when` matches subjects and conditions — deep
+destructuring needs data-class components in the branches.
+
+**Trap.** The statement-position `when`: as a statement the type checker
+loses its exhaustiveness grip (a non-exhaustive one only warns), so the law
+is `when` as an EXPRESSION, value out, no `else`.
+
+**Gap.** No `@` binders, no nested structural patterns — destructuring plus
+guards (2.2+) carry what Haskell's patterns do, noisier.
+
+Sources: the fleet's compiled examples throughout (CorrectionKind's
+exhaustive dispatch, the state-record pipelines); kotlinlang.org (functions,
+when) source-checked in the earlier rows' era.
+
+## (next rungs land here, in the Canon's learning order)
