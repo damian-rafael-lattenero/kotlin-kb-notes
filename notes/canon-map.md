@@ -516,7 +516,7 @@ pure.
 
 **Gap.** No Traverse class; every type traverses by its own signature.
 
-## `laziness` — B16 (U18, rung 17)
+## `laziness` — B16 (U18, rung 17): the three islands — lazy, by lazy, and the sequence generator
 
 **Equivalent.** Kotlin is strict EVERYWHERE except three islands: `lazy {}`
 (a deferred value, computed on first touch), `sequence {}`/`asSequence()`
@@ -622,3 +622,194 @@ Sources: kap's `traverseV`/`traverseSettled` (LAWS.md and the worker shapes),
 `fp-kb/notes/defer-law-nu.md` (the laziness-islands law, nushell side),
 Wadler's *Theorems for free!* (parametricity's source), kotlinlang.org
 (value classes, sequences).
+
+## `semigroup-monoid` — B14 (U19, rung 21)
+
+**Equivalent.** No typeclasses, so the Monoid is the interface encoding —
+`empty` + `combine` as a named contract, and one fold serves every case:
+
+```kotlin
+interface Monoid<A> { val empty: A; fun combine(a: A, b: A): A }
+object SumInt : Monoid<Int> {
+    override val empty: Int = 0
+    override fun combine(a: Int, b: Int): Int = a + b
+}
+fun <A, B> foldMap(xs: List<A>, m: Monoid<B>, f: (A) -> B): B =
+    xs.fold(m.empty) { acc, x -> m.combine(acc, f(x)) }
+```
+
+Verified live: `foldMap(1..5, SumInt) = 15`; identity both sides
+(`combine(empty, x) == x && combine(x, empty) == x`). kap has no Monoid —
+the do-not-reinvent rule reads it as: plain folds where one combine
+suffices, the interface when several combiners must coexist.
+
+**Difference.** Haskell has the two classes plus `Sum`/`Product` newtypes
+that give numbers their two monoids; Kotlin's numbers carry one combine
+(`+`), so the duality needs wrapper types — and the laws have no compiler
+check: they live as property tests (rung 22).
+
+**Trap.** The name suggests appending, but the operation is ANY associative
+combine with an honest identity — and `-` is associative? no: only
+associativity + identity admits a monoid; a fold hard-wired to `+` hides
+the choice.
+
+**Gap.** No Sum/Product dual monoids in the stdlib; no law checker — the
+laws run as tests, nothing more.
+
+Sources: the Canon (`semigroup-monoid`), `nushell-fp/mods/algebra.nu` (the
+twin dictionary encoding), `fp-kb/notes/kap-abstractions.md` (no Monoid row
+— do-not-reinvent), LYAH § Monoids.
+
+## `laws-as-properties` — B22 (U19, rung 22)
+
+**Equivalent.** A law is a Bool-valued function over GENERATED cases —
+evidence, never a proof. Kotlin has no QuickCheck; the fleet encodes it:
+
+```kotlin
+fun cases(seed: Long, n: Int): List<Int> =
+    generateSequence(seed) { it * 6364136223846793005L + 1442695040912235417L }
+        .drop(1).take(n).map { (it ushr 33).toInt() }.toList()
+
+val holds = cases(42L, 100).all { x ->
+    SumInt.combine(SumInt.empty, x) == x && SumInt.combine(x, SumInt.empty) == x
+}
+```
+
+Verified live: 100 generated cases hold; and the evil instance — it
+typechecks and violates identity — is caught by the property, NOT the
+compiler: `evilFmap(listOf(1)) { it }` is `[1, 1]`, not `[1]`. kap's own
+laws (LAWS.md) are green exactly this way (Kotest property tests), and
+kap-kotest ships them as parameterised suites:
+`backpressureLaws(producer, items).verify()`.
+
+**Difference.** QuickCheck generates from the types and shrinks; the
+Kotlin hand-rolled form generates deterministically from a seed (replay on
+failure) and shrinks by hand. kap-kotest covers the concurrency families.
+
+**Trap.** Testing a law only on hand-picked values has not tested it; and
+laws between functions run POINTWISE at generated arguments — never by
+comparing functions.
+
+**Gap.** No shrinking in the hand-rolled form; no single `quickCheck`
+command — the suites are the closest.
+
+Sources: the Canon (`laws-as-properties`), kap LAWS.md § kap-kotest,
+`fp-kb/notes/pbt-metamorphic-recipe.md` (the recipe; nushell's prop.nu is
+its harness), Typeclassopedia's evil instance.
+
+## `free-monad-tagless-final` — B23 (U19, rung 23)
+
+**Equivalent.** The program as a VALUE: a sealed instruction tree that no
+interpreter has run, the meaning arriving as a fold — and the tagless
+form: the operations as an interface, each instance its own interpreter.
+
+```kotlin
+sealed interface Program
+data class Say(val msg: String) : Program
+data class Then(val first: Program, val next: Program) : Program
+data object Done : Program
+
+fun logInterp(p: Program): List<String> = when (p) {
+    is Say -> listOf(p.msg)
+    is Then -> logInterp(p.first) + logInterp(p.next)
+    Done -> emptyList()
+}
+
+interface ConsoleAlg<T> { fun say(m: String): T; fun end(): T }
+```
+
+Verified live: one script, two interpreters — `logInterp` gives
+`[hi, bye]`, a loud `ConsoleAlg<String>` gives `[HI][BYE]`; nothing ran
+until an interpreter walked the value.
+
+**Difference.** Haskell has `Free f` with its three monad laws; Kotlin has
+no HKT, so no true `Free f` — the sealed tree + fold IS the free shape,
+and the interface IS tagless final.
+
+**Trap.** Reading the word monad as effect: what is built is a pure
+DESCRIPTION; the effect belongs to the interpreter — and no IO may hide in
+the instruction constructors, or the description stops being a value.
+
+**Gap.** No Free machinery in kap (checked: no Monoid, no Free) — the
+fleet encodes programs-as-values with sealed ADTs; the tagless-final
+precedent is kap-kotest: an interface whose instances are the interpreters
+a law suite runs over.
+
+Sources: the Canon (`free-monad-tagless-final`), wiwinwlh § Free Monads
+and § Finally Tagless, `fp-kb/notes/kap-abstractions.md`, kap LAWS.md
+§ kap-kotest.
+
+## `streaming-backpressure` — B24 (U19, rung 24)
+
+**Equivalent.** Bounded memory with a NAMED policy: kap-stream's
+`Backpressure` ADT (Suspend · Buffer(n) · Conflate · DropOldest(n) ·
+DropLatest(n)) names the victim class at every stage, and the laws are
+mechanical — exact strategies never drop, lossy strategies drop only what
+they say, survivors preserve upstream order:
+
+```kotlin
+fun <A> dropOldestOffer(q: List<A>, cap: Int, x: A): List<A> =
+    (if (q.size == cap) q.drop(1) else q) + listOf(x)
+fun <A> dropLatestOffer(q: List<A>, cap: Int, x: A): List<A> =
+    if (q.size == cap) q else q + listOf(x)
+```
+
+Verified live: cap 2 fed `1,2,3` — `DropOldest` keeps `[2, 3]`,
+`DropLatest` keeps `[1, 2]`: the victims differ exactly as the names say,
+order preserved among survivors. The same laws as code in the fleet:
+`backpressureLaws(producer, items).verify()`.
+
+**Difference.** pipes/conduit compose await/yield protocols; Kotlin's Flow
+speaks `buffer(capacity, onBufferOverflow)` with
+`BufferOverflow.SUSPEND/DROP_OLDEST/DROP_LATEST`; kap's move is making the
+strategy a VALUE at the stage where it applies — named, not global.
+
+**Trap.** Streaming is not lazy IO: laziness ties effect order to
+evaluation order (wiwinwlh's degenerate case); and the UNNAMED buffer —
+the global one that silently drops or grows without bound — is the
+anti-pattern the ADT exists to kill.
+
+**Gap.** No await/yield composition in the stdlib; nushell has no
+named-strategy channel at all — the discipline there is bounded jobs +
+mandatory deadlines (rung 24's nushell row).
+
+Sources: kap LAWS.md § KapStream laws and § kap-kotest
+(`backpressureLaws`), the Canon (`streaming-backpressure`), wiwinwlh
+§ Streaming.
+
+## `denotational-design` — B25 (U19, rung 25)
+
+**Equivalent.** The method in Kotlin: the denotation sentence first, the
+equations next, the implementation derived last. The fleet's citable
+example: kap's `Validated` — its denotation (accumulate ALL errors) forces
+applicative-NOT-monad, because a bind would short-circuit and kill the
+accumulation:
+
+```kotlin
+sealed interface Validated<out E, out A>
+data class Valid<out A>(val value: A) : Validated<Nothing, A>
+data class Invalid<out E>(val errors: List<E>) : Validated<E, Nothing>
+
+infix fun <E, A, B> Validated<E, A>.zipV(other: Validated<E, B>): Validated<E, Pair<A, B>>
+```
+
+Verified live: `invalid("name") zipV invalid("age")` is
+`Invalid(errors=[name, age])` — BOTH errors ride; the monad's first
+failure would have kept one. The denotation chose the abstraction.
+
+**Difference.** Haskell's denotations yield free theorems; Kotlin's are
+stated contracts kept by property tests (rung 22) and the map rows — the
+Canon's own rule: every note opens with one Denotes sentence, and a law
+may be written only if it is green.
+
+**Trap.** Implementing first and naming the meaning afterwards — the evil
+instance is the smallest example (it typechecks, it fails identity). And
+patching the code when a law fails: step 4 of the method redesigns the
+denotation, never the patch.
+
+**Gap.** No denotation checker anywhere — the method lives as the
+design-guard hook (the ladder) and in these rows.
+
+Sources: the Canon (`denotational-design`), `fp-kb/notes/denotational-ladder.md`
+(the method, Conal Elliott's form), `fp-kb/notes/kap-abstractions.md` (the
+Validated decision), Typeclassopedia's evil instance.
