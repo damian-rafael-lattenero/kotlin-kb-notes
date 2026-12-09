@@ -77,6 +77,14 @@ The rule of thumb is the official one: value classes are boxed whenever they are
 
 `a: Id` against `b: String` is a compile error in either direction: `a is String` and `b is Id` both report `check for instance is always 'false'`. Through `Any`, boxing makes the distinction observable: after `val anyA: Any = a`, `anyA is Id` is true and `String::class.isInstance(anyA)` is false; a raw `String` is never `Id`. Do not rely on any of this: the TOP LAW forbids runtime type inspection (`is`, `as`, `::class`, `isInstance`) and routes dispatch through the ADT.
 
+| Expression (statically typed) | Verdict |
+|---|---|
+| `a is Id` | compiles; warning `check for instance is always 'true'`; runs `true` |
+| `a is String` | error: `check for instance is always 'false'` |
+| `b is String` | compiles; warning `check for instance is always 'true'`; runs `true` |
+| `b is Id` | error: `check for instance is always 'false'` |
+| `a !is String` / `b !is Id` | error: `check for instance is always 'true'` |
+
 ### Java interop
 
 - **Mangled names are not callable from Java source.** `CoreKt.userId("raw")` fails with `cannot find symbol: method userId(String)`.
@@ -167,6 +175,8 @@ java -cp '/tmp/kvc/libs/*' org.jetbrains.kotlin.cli.jvm.K2JVMCompiler \
 | `FunctionType.kt` (`caller(::text)`) | fails: `inapplicable candidate(s): fun text(id: Id): Int` |
 | `FunctionTypeOk.kt` (`(Id) -> Int` + lambda adapter) | compiles and runs `3`, `3`, `3` |
 | `TypeCheckStatic.kt` / `TypeCheckReverse.kt` | fail: `check for instance is always 'false'` |
+| `SameBoth.kt` (`a is Id`, `b is String`) | compiles with always-true warnings; runs `sameId=true`, `sameString=true` |
+| `NegIdString.kt` / `NegStringId.kt` (`!is` cross-checks) | fail: `check for instance is always 'true'` |
 | `TypeCheckRuntime.kt` (checks through `Any`) | runs: `anyA is Id=true`, `anyA is String=false`, `anyB is Id=false`, `anyB is String=true`, `Id::isInstance(anyA)=true`, `Id::isInstance(anyB)=false`, `String::isInstance(anyA)=false`, `a::class==b::class=false` |
 | `ValueObjectId.kt` | compiles; runs `Unknown`; `javap` shows `INSTANCE` |
 | `DataObjectEq.kt` | compiles; runs `true` (`===` allowed on `data object`) |
