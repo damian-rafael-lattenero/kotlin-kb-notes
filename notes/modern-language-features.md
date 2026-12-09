@@ -57,14 +57,17 @@ less ceremony. Interface properties can carry backing fields too.
 ## Value classes — the domain-type law's tool
 
 ```kotlin
-@JvmInline value class Huella(val v: String)   // zero allocation at the JVM boundary
+@JvmInline value class Huella(val v: String)   // nominal newtype, underlying at direct call sites
 @JvmInline value class ChatId(val v: String)
 ```
 
-Laws: value classes wrap ONE primitive-ish value; they erase to the
-underlying type in most positions (watch reflection/serialization);
-use them to make invalid states unrepresentable (the domain-types law)
-without runtime cost. Pair with `@RequiresOptIn` for experimental APIs.
+Laws: exactly one stored `val`; interfaces yes, class inheritance no;
+`===` forbidden; no `copy`/`componentN`. The wrapper is erased at direct
+call sites but BOXED at nullable-primitive, generic, interface and array
+positions. Kotlin 2.5.0 adds multi-field value classes and `value object`
+for nullary states behind `-Xfull-value-classes` (Alpha; do not enable).
+The full matrix, JVM receipts and serialization behaviour live in
+`value-classes.md`.
 
 ## Sealed hierarchies + generics — the ADT toolkit
 

@@ -3,13 +3,17 @@
 Owner law (2026-11-17): a signature must read as the domain. Kotlin makes the
 fixes cheap and obvious:
 
-**Scalar roles → typealias.** `typealias ClientId = Int`,
+**Scalar roles → typealias or value class.** `typealias ClientId = Int`,
 `typealias Cents = Long`, `typealias ClientName = String`,
 `typealias Uri = String`. The compiler still sees the primitive; the reader
 sees the meaning, and the doc/parameter name never needs to explain the unit.
-Prefer a `value class` (inline class) when you also want compile-time
-separation: `@JvmInline value class ClientId(val value: Int)` — two ids can no
-longer be swapped by accident.
+Use a `value class` (inline class) when the swap must be a compile error or a
+constrained scalar needs one smart constructor:
+`@JvmInline value class ClientId(val value: Int)` — two ids can no longer be
+swapped by accident. The rule is alias = documentation, value class =
+protection. Boxing is paid only at nullable-primitive, generic, interface and
+array positions; direct calls carry the underlying value. Full matrix,
+runtime caveats and the 2.5 frontier: `value-classes.md`.
 
 **Nested collections → data classes.** `List<List<Map<Int, String>>>` is
 unreadable and unmaintainable; every extra level of nesting is an unnamed
@@ -44,3 +48,15 @@ files in the package share it. And the readability law that travels with it:
 **never write a fully-qualified name inline** (`dev.x.channel.QuestionAnswers(...)`
 is unreadable) — `import` the type and use the bare name, unless a genuine
 name clash leaves no alternative.
+
+**When NOT to wrap.** Keep generics for genuine infrastructure (traverse, zip,
+fusion) where the element type IS the design. Do not wrap loop counters,
+temporary strings or every local: the law targets roles in public signatures
+and domain values crossing a boundary. Do not stack wrappers as a crutch: a
+value class over a value class compiles and flattens on the JVM, but the outer
+type is the only new nominal layer there.
+
+**Naming: denote, never represent.** Name the role, not the storage, and never
+a `...Type` suffix: `AccountId`, `Cents`, `Email`, `Deadline`, not `StringType`,
+`IdWrapper`, `ValueObject`. If the name needs the representation to be
+understood, the type is wrong.

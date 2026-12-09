@@ -562,8 +562,14 @@ with the caveats: ONE field, watch reflection/serialization erasure.
 **Trap.** The typealias temptation: `typealias TurnId = String` documents
 without protecting — the swap compiles. The protection starts at value class.
 
-**Gap.** Value classes cannot stack (`TurnId` wrapping `ChatId`) — one layer,
-by the erasure.
+**Gap.** Not the stack: 2.5.0 ALLOWS `value class Outer(val inner: Inner)`
+and flattens both layers to the ultimate underlying type. The real gaps are
+the boundaries: boxing at nullable-primitive, generic, interface and array
+positions; the public `box-impl` skips a private constructor's `init` for
+Java/reflection; and the 2.5 `value object` (zero properties, one value) is
+a nullary state, NOT a newtype — `value object Id : String` fails with
+`value class cannot extend identity classes`. Full detail and receipts:
+`value-classes.md`.
 
 ## `higher-kinded-types` — B18 (U18, rung 19)
 

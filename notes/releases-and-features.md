@@ -1,7 +1,7 @@
-# Kotlin releases and features — the 2.2 → 2.5-EAP timeline (verified 2026-11-09, 2.4.20/21 swept 17/11)
+# Kotlin releases and features — the 2.2 → 2.5.0 timeline (2.5.0 verified 9/12/2026)
 
 Sources: kotlinlang.org/docs/whatsnew22.html, whatsnew23.html, whatsnew24.html,
-whatsnew-eap.html (2.5.0-Beta2, Oct 2026). kotlinlang.org also ships
+whatsnew25.html (2.5.0, Dec 2026). kotlinlang.org also ships
 `docs/_llms/*.txt` plain-text mirrors of the docs — the LLM-friendly way to
 re-read a page without scraping HTML.
 
@@ -19,9 +19,9 @@ re-read a page without scraping HTML.
 
 ## Version pins for this machine's repos
 
-- kap / agent-brain / zcode-bot-kotlin / whatsdigest-kt compile on Corretto
-  25 with the Kotlin Gradle plugin — check each repo's `libs.versions.toml`
-  before touching the version; the JVM toolchain is 25 everywhere.
+- kap / agent-brain / zcode-bot-kotlin / whatsdigest-kt all pin
+  `kotlin = "2.5.0"` (verified in each `libs.versions.toml`, 9/12/2026) and
+  compile on Corretto 25; the JVM toolchain is 25 everywhere.
 - K2 is the only compiler since 2.0; **from 2.4.0 you cannot roll back to
   the old frontend** (k2-compiler-migration-guide) — treat language-version
   bumps as one-way doors: upgrade in a branch, run the whole gate
@@ -38,9 +38,9 @@ re-read a page without scraping HTML.
 4. Explicit backing fields for the immutable-surface/mutable-core pattern.
 5. The unused-return-value checker as a WARNING first, gate later.
 
-## 2.4.20 + 2.4.21 additions (swept 17/11 — repos are on `kotlin = "2.4.21"`)
+## 2.4.20 + 2.4.21 additions (historical — superseded by 2.5.0 on 2/12/2026)
 
-Details the table above does not carry; all four repos can use these TODAY
+Details the 2.4.x table above does not carry; these remain available in 2.5.0
 (2.4.0 Jul 14 2026, 2.4.20 Sep 7 2026, 2.4.21 patch). Sources: whatsnew24.html,
 whatsnew2420.html.
 
@@ -80,9 +80,56 @@ whatsnew2420.html.
   context arguments at call sites remain experimental
   (`-Xexplicit-context-arguments`).
 
-## 2.5.0-EAP watchlist (beta2, Oct 2026)
+## 2.5.0 — released 2 December 2026 (the fleet's current version)
 
-Track but do not adopt in released repos: only EAP-to-EAP. The EAP notes
-name continued work on context-parameter ergonomics and the removal of
-`x86_64` Apple targets (planned since 2.3's notes — Kotlin/Native only,
-no JVM impact).
+Sources: whatsnew25.html, the 2.5.0 release post and the 2026-12 value-classes
+blog post. All four repos (kap, agent-brain, zcode-bot-kotlin, whatsdigest-kt)
+pin `kotlin = "2.5.0"`.
+
+**Stable in 2.5.0, adopt now:**
+
+- **Kotlin/Wasm is Stable** — production-ready, smaller binaries, semantics
+  aligned with the other targets. JavaScript interop and the Wasm Component
+  Model remain outside the stability guarantee.
+- **Name-based destructuring** in `only-syntax` mode, now the default: `val (x, y)`
+  keeps positional behavior; `(val x, val y)` destructures by name. Value
+  classes use name-based destructuring automatically.
+- **Unused return value checker** enabled by default in `check` mode.
+- **Improved compile-time constants**: `.lowercase()`, `.trim()`, unsigned ops,
+  `enum.name` on `const` values.
+- **`@IntroducedAt`** stable — version-based overloads for optional parameters;
+  the binary-compat tool for kap's published API. Never combine with
+  `@JvmOverloads`.
+- **`kotlin.math.TAU`**, **`KCallable.container`**, **Java 28 bytecode**,
+  **ES2020 target**, the **new npm dependency DSL** and the **Kotlin settings
+  plugin**.
+- **Swift export Beta** with the `export { swift { } }` DSL; **SwiftPM import
+  Beta**; **KMP publication as `.kar`** (one archive per library, far fewer
+  files); **Node.js 24.22.1** by default (the previous default trusted the
+  eMudhra certificates involved in the 2026 incident).
+
+**Experimental, opt-in, do not adopt in released repos yet:**
+
+- **Full value classes** (`-Xfull-value-classes`): multi-field value classes,
+  abstract value classes and `value object`. Alpha; breaking changes expected;
+  no repo enables the flag. See `value-classes.md`.
+- **Companion extensions and blocks** (`-Xcompanion-blocks-and-extensions`):
+  `companion` modifier on top-level extensions and `companion { }` blocks
+  without declaring a companion object; static members on platforms that
+  support them.
+- **Strict equality for structural classes**
+  (`-Xstrict-equality-for-structural-classes`): warns when a `==`/`!=` between
+  data classes, data objects, final value classes or enums is always
+  false/true.
+- **`onTrue` / `onFalse` / `ifOrNull`** (`ExperimentalStdlibApi`), **Unicode
+  `CodePoint`** (`ExperimentalUnicodeApi`), **webpack-free browser apps**,
+  the **browser test DSL for `wasmJs`**, the **new KMP compilation scheme**,
+  **incremental compilation of common JVM sources** and the **Node.js
+  toolchain**.
+- **Kotlin/Native:** Xcode 27 supported; `macosX64`, `tvosX64`, `watchosX64`
+  and `watchosArm32` are now errors (the Intel Apple targets finish their
+  deprecation cycle).
+
+**2.5.20 preview:** the `inline` keyword across platforms, `@WillBecomeValue`
+migration diagnostics, and the completion of the inline-class spelling
+requirements. **2.6.0 preview:** copy vars for value classes.
