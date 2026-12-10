@@ -85,6 +85,8 @@ The rule of thumb is the official one: value classes are boxed whenever they are
 | `b is Id` | error: `check for instance is always 'false'` |
 | `a !is String` / `b !is Id` | error: `check for instance is always 'true'` |
 
+The call site is just as strict: `fun check(a: Id, b: String)` accepts `check(Id("x"), "x")` only. `check("x", "x")` fails with `Argument type mismatch: actual type is 'String', but 'Id' was expected`; `check(Id("x"), Id("x"))` fails on the second argument; `check("x", Id("x"))` fails on both. There is no implicit conversion from the underlying type to the value class, and no conversion from the value class back without `.value`. When the function is named `check`, the diagnostic also lists the stdlib `check(Boolean, () -> Any)` candidate.
+
 ### Java interop
 
 - **Mangled names are not callable from Java source.** `CoreKt.userId("raw")` fails with `cannot find symbol: method userId(String)`.
@@ -177,6 +179,7 @@ java -cp '/tmp/kvc/libs/*' org.jetbrains.kotlin.cli.jvm.K2JVMCompiler \
 | `TypeCheckStatic.kt` / `TypeCheckReverse.kt` | fail: `check for instance is always 'false'` |
 | `SameBoth.kt` (`a is Id`, `b is String`) | compiles with always-true warnings; runs `sameId=true`, `sameString=true` |
 | `NegIdString.kt` / `NegStringId.kt` (`!is` cross-checks) | fail: `check for instance is always 'true'` |
+| `CallMismatch.kt` (`check("x","x")`, `check(Id,Id)`, `check("x",Id)`) | fail: `Argument type mismatch` in every wrong position; no implicit conversion |
 | `TypeCheckRuntime.kt` (checks through `Any`) | runs: `anyA is Id=true`, `anyA is String=false`, `anyB is Id=false`, `anyB is String=true`, `Id::isInstance(anyA)=true`, `Id::isInstance(anyB)=false`, `String::isInstance(anyA)=false`, `a::class==b::class=false` |
 | `ValueObjectId.kt` | compiles; runs `Unknown`; `javap` shows `INSTANCE` |
 | `DataObjectEq.kt` | compiles; runs `true` (`===` allowed on `data object`) |
