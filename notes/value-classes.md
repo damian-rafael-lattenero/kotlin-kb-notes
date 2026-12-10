@@ -43,7 +43,7 @@ value class Email private constructor(val raw: String) {
 - **Stacking is allowed and flattens.** `@JvmInline value class Outer(val inner: Inner)` compiles; `javap` shows `Outer` storing the ultimate `String` and `box-impl(String)`. The SOURCE keeps both nominal layers; the JVM erases all of them. The older "value classes cannot stack" claim is wrong for 2.5.0.
 - **Generics erase to the bound.** `value class Box<T>(val value: T)` compiles; `Box<Id>` uses `Object` (`boxed-icovrag(Object)`), and `UserId<String>` compiles to a method taking `Any?`. Generic use always boxes.
 - **Function types are nominal.** `fun text(id: Id): Int` has type `(Id) -> Int`; it cannot be passed to `caller(f: (String) -> Int)`, even though the JVM signature is `String`: the compiler reports `inapplicable candidate(s): fun text(id: Id): Int`. Pass `::text` only where `(Id) -> Int` is expected, or adapt explicitly with `caller { text(Id(it)) }`; the adapter lambda is where boxing happens. `val exact: (Id) -> Int = ::text` compiles.
-- **The inline marker.** In 2.5.0 an inline value class needs `@JvmInline` on the JVM; `inline value class` also compiles and emits the identical bytecode. A plain `value class Id(val value: String)` without either fails with `value classes without '@JvmInline' annotation are not yet supported` unless `-Xfull-value-classes` is on, in which case it becomes a full value class (boxed). Kotlin 2.5.20 makes `inline` the cross-platform spelling and requires `inline` or `@JvmInline` everywhere.
+- **The inline marker.** In 2.5.0 an inline value class needs `@JvmInline` on the JVM; `inline value class` also compiles and emits the identical bytecode. In `commonMain`, `@JvmInline` is not a default import: add `import kotlin.jvm.JvmInline`, or use `inline value class`. The `inline` form compiled `kap-stream`'s `SlotCount` on all eight targets (JVM, JS, wasmJs, linuxX64, macosArm64, iosArm64, iosX64, iosSimulatorArm64) under 2.5.0. A plain `value class Id(val value: String)` without either fails with `value classes without '@JvmInline' annotation are not yet supported` unless `-Xfull-value-classes` is on, in which case it becomes a full value class (boxed). Kotlin 2.5.20 makes `inline` the cross-platform spelling and requires `inline` or `@JvmInline` everywhere.
 
 ## The JVM reality
 
@@ -166,6 +166,7 @@ java -cp '/tmp/kvc/libs/*' org.jetbrains.kotlin.cli.jvm.K2JVMCompiler \
 | `InlineKeyword.kt` (`inline value class`) | compiles; bytecode identical to `@JvmInline` |
 | `PlainOne.kt` (`value class` without marker) | fails: `value classes without '@JvmInline' annotation are not yet supported` |
 | `PlainOne.kt` + `-Xfull-value-classes` | compiles as a boxed full value class: public constructor, field, no `box-impl` |
+| `kap-stream` multi-target build (`inline value class SlotCount`) | compiles on JVM, JS, wasmJs, linuxX64, macosArm64, iosArm64, iosX64, iosSimulatorArm64 |
 | `Stack.kt` (`Outer(val inner: Inner)`) | compiles; `javap` flattens both layers to `String` |
 | `WillBecomeValue.kt` | fails: needs `@OptIn(kotlin.ExperimentalValueClassesApi::class)` |
 | `WillOptIn.kt` (with the opt-in) | compiles; runs `User(name=damian)` |
